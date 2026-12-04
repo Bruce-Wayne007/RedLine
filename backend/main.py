@@ -28,6 +28,19 @@ sys.path.insert(0, str(ROOT))           # so `backend.routers` resolves when run
 sys.path.insert(0, str(ROOT / "backend"))  # so `from db import ...` works inside routers
 sys.path.insert(0, str(ROOT / "ml"))    # features.py / predict.py live here
 
+# LightGBM's native library links against the GNU OpenMP runtime (libgomp.so.1),
+# which slim base images and Vercel's runtime do not ship - importing lightgbm
+# then dies with "OSError: libgomp.so.1: cannot open shared object file".
+# vendor/libgomp.so.1 (conda-forge, built against glibc 2.17) is preloaded with
+# RTLD_GLOBAL so the later dlopen of lib_lightgbm.so resolves it by soname.
+_VENDOR_GOMP = ROOT / "vendor" / "libgomp.so.1"
+if _VENDOR_GOMP.exists() and sys.platform.startswith("linux"):
+    try:
+        import ctypes
+        ctypes.CDLL(str(_VENDOR_GOMP), mode=ctypes.RTLD_GLOBAL)
+    except OSError as _exc:      # pragma: no cover - only on exotic platforms
+        print(f"[boot] could not preload libgomp: {_exc}", flush=True)
+
 # When launched as `uvicorn backend.main:app`, this file is module "backend.main".
 # The routers lazily do `from main import get_predictor`, which would create a
 # SECOND copy of the module (and a second set of models). Register the alias
@@ -222,7 +235,7 @@ def boot_status():
     probes = ["backend/routers/predict.py", "backend/db.py", "ml/predict.py",
               "ml/artifacts/meta.json", "data/processed/routes.csv",
               "data/processed/trip_logs.csv.gz", "data/processed/trip_logs.csv.xz",
-              "data/raw/weather_hourly.csv", "database/seed.py", "frontend/index.html"]
+              "data/raw/weather_hourly.csv", "database/seed.py", "frontend/index.html", "vendor/libgomp.so.1"]
     info = {
         "platform": "vercel" if os.environ.get("VERCEL") else "local",
         "db_path": str(db),
