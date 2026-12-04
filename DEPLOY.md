@@ -2,7 +2,7 @@
 
 Two supported hosts. **Render (Docker)** is the recommended one: it runs the real
 546 MB warehouse and keeps commuter reports. **Vercel (serverless)** is a lighter
-option with a 90-day warehouse built into `/tmp` on cold start.
+option with a 60-day warehouse streamed into `/tmp` on cold start.
 
 ---
 
@@ -96,7 +96,7 @@ the CNAME at the target Render shows. TLS is automatic.
 
 ---
 
-## B. Vercel (serverless) — 90-day warehouse in /tmp
+## B. Vercel (serverless) — 60-day warehouse in /tmp
 
 Vercel has no writable disk outside `/tmp`, a 250 MB function bundle limit and a
 per-invocation time limit, so the app adapts instead of shipping the full warehouse:
@@ -107,8 +107,10 @@ per-invocation time limit, so the app adapts instead of shipping the full wareho
   `includeFiles` glob that bundles `backend/`, `ml/`, `frontend/`, `data/`, `scripts/`,
   `database/`.
 - `backend/main.py` sees `VERCEL=1` and, on cold start, runs
-  `python database/seed.py --db /tmp/redline.db --days 90` — a **227 MB, 821,880-row**
-  warehouse built in ~26 s, then cached for the life of that instance.
+  `python database/seed.py --db /tmp/redline.db.building --days 60` — a **152 MB,
+  547,920-row** warehouse built in ~21 s and renamed into place only when complete, so an
+  interrupted seed can never be mistaken for a finished one. The log is read in 250k-row
+  chunks (peak RSS ~260 MB) because loading all 1.98M rows would hit the 1 GB function cap.
 - Function config: `maxDuration: 60`, `memory: 1024`, `includeFiles` glob.
 
 ### Steps
@@ -124,9 +126,9 @@ per-invocation time limit, so the app adapts instead of shipping the full wareho
 
 | | Render | Vercel |
 | --- | --- | --- |
-| Warehouse | full, 217 days, 1.98M rows | last 90 days, 822k rows |
+| Warehouse | full, 217 days, 1.98M rows | last 60 days, 548k rows |
 | Cold start | ~5 s (models only) | ~30 s (seed + models) |
-| Insights page | full period | last 90 days |
+| Insights page | full period | last 60 days |
 | Commuter reports | persist on disk | **lost on every cold start** |
 | Cost | free tier sleeps | free tier is generous |
 
@@ -140,6 +142,7 @@ config change.
   the commit Vercel built. Check the deployment's commit SHA against `git log -1` and
   redeploy with **Clear build cache** enabled.
 - `FUNCTION_INVOCATION_TIMEOUT` on the first request — the seed exceeded 60 s. Lower the
-  window: `--days 60` in the bootstrap call, or raise the plan's max duration.
-- `ENOSPC` / `Killed` — the slim warehouse plus models exceeded memory; keep `--days 90`
-  or drop to 60.
+  window: lower the first `--days` value in `backend/main.py`, or raise the plan's max duration.
+- `Killed` / `FUNCTION_INVOCATION_FAILED` on the first request — the seed exceeded memory
+  or time. The bootstrap already retries at 40 and 20 days; if it still dies, check
+  `/api/boot` (it reports `seed_error` and whether `data/` shipped).

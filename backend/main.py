@@ -46,17 +46,24 @@ BOOT_ERROR = ""
 if os.environ.get("VERCEL"):
     _db = Path(os.environ.get("REDLINE_DB") or "/tmp/redline.db")
     if not _db.exists():
-        for _days in ("90", "45", "21"):
+        # build into a scratch file and rename only when complete, so a seed that
+        # is killed by the platform can never be mistaken for a finished warehouse
+        _tmp = Path(str(_db) + ".building")
+        _tmp.unlink(missing_ok=True)
+        for _days in ("60", "40", "20"):
             print(f"[boot] seeding {_days}-day warehouse at {_db} ...", flush=True)
             _p = subprocess.run(
                 [sys.executable, str(ROOT / "database" / "seed.py"),
-                 "--db", str(_db), "--days", _days],
+                 "--db", str(_tmp), "--days", _days],
                 capture_output=True, text=True,
             )
             print(f"[boot] seed --days {_days} exit={_p.returncode}", flush=True)
             print((_p.stdout or "")[-4000:], flush=True)
             print((_p.stderr or "")[-4000:], flush=True)
             if _p.returncode == 0:
+                for _sfx in ("", "-wal", "-shm"):
+                    Path(str(_tmp) + _sfx).replace(str(_db) + _sfx) \
+                        if Path(str(_tmp) + _sfx).exists() else None
                 break
             BOOT_ERROR = (f"seed --days {_days} failed (exit {_p.returncode}): "
                           + ((_p.stderr or _p.stdout or "")[-1500:]))

@@ -105,22 +105,35 @@ def main() -> None:
     log_path = P / "trip_logs.csv.xz"
     if not log_path.exists():
         log_path = P / "trip_logs.csv.gz"
-    tl = pd.read_csv(log_path, dtype={"route_id": str, "stop_id": str, "date": str})
-    if args.days:
-        # serverless hosts (Vercel) have ~512 MB of /tmp, so they build a slim
-        # warehouse with only the most recent N days of observations
-        last_day = pd.to_datetime(tl["date"]).max()
-        cutoff = (last_day - pd.Timedelta(days=args.days - 1)).strftime("%Y-%m-%d")
-        tl = tl[tl["date"] >= cutoff]
-        print(f"  (slim warehouse: last {args.days} days, from {cutoff})")
-    bulk_insert(conn, """INSERT INTO trip_logs
+    DTL = {"route_id": str, "stop_id": str, "date": str}
+    TL_COLS = ["trip_id", "route_id", "direction", "stop_id", "stop_order", "date",
+               "scheduled_time", "actual_time", "delay_min", "crowd_level", "crowd_score",
+               "hour", "dow", "rainfall_mm", "temperature_c", "is_holiday", "source"]
+    TL_SQL = """INSERT INTO trip_logs
         (trip_id, route_id, direction, stop_id, stop_order, date, scheduled_time, actual_time,
          delay_min, crowd_level, crowd_score, hour, dow, rainfall_mm, temperature_c, is_holiday, source)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                tl[["trip_id", "route_id", "direction", "stop_id", "stop_order", "date", "scheduled_time",
-                    "actual_time", "delay_min", "crowd_level", "crowd_score", "hour", "dow",
-                    "rainfall_mm", "temperature_c", "is_holiday", "source"]])
-    print(f"  trip_logs     {len(tl):>9,}")
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"""
+
+    cutoff = None
+    if args.days:
+        # serverless hosts (Vercel) run in a ~1 GB function with a small /tmp, so
+        # they keep only the most recent N days and read the log in chunks: the
+        # full file is 1.98M rows, which would otherwise peak near the memory cap.
+        last_day = pd.to_datetime(pd.read_csv(log_path, usecols=["date"])["date"]).max()
+        cutoff = (last_day - pd.Timedelta(days=args.days - 1)).strftime("%Y-%m-%d")
+        print(f"  (slim warehouse: last {args.days} days, from {cutoff})")
+
+    n_tl = 0
+    for chunk in pd.read_csv(log_path, dtype=DTL, chunksize=250_000):
+        if cutoff:
+            chunk = chunk[chunk["date"] >= cutoff]
+        if chunk.empty:
+            continue
+        bulk_insert(conn, TL_SQL, chunk[TL_COLS])
+        conn.commit()                    # keeps the WAL from doubling on disk
+        n_tl += len(chunk)
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    print(f"  trip_logs     {n_tl:>9,}")
 
     # ---- model_registry (mirror of ml/artifacts/metrics.json) ---------
     # A fresh warehouse starts with an empty registry; re-register every
