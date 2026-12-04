@@ -4,6 +4,8 @@ Two supported hosts. **Render (Docker)** is the recommended one: it runs the rea
 546 MB warehouse and keeps commuter reports. **Vercel (serverless)** is a lighter
 option with a 60-day warehouse streamed into `/tmp` on cold start.
 
+The live Vercel deployment is https://red-line-eoka-eight.vercel.app.
+
 ---
 
 ## A. Render (Docker) — recommended, permanent URL

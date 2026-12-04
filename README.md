@@ -2,6 +2,8 @@
 
 **Know before you go. Be at the stop when the bus is.**
 
+**Live app:** https://red-line-eoka-eight.vercel.app  ·  **API docs:** https://red-line-eoka-eight.vercel.app/docs
+
 RedLine predicts how late your TGSRTC bus will be (in minutes, with an 80% range) and how
 crowded it will be (Empty / Moderate / Packed) for a specific route, stop and time — so you
 can leave at the right minute and skip the crush.
@@ -172,7 +174,7 @@ docker compose up --build       # http://localhost:8000
 ### Deploy on Render (permanent public URL)
 
 The repo ships a Render-ready image: `render.yaml` (blueprint) and a `Dockerfile` that
-rebuilds the 516 MB SQLite warehouse from the committed `data/processed/trip_logs.csv.gz`
+rebuilds the 516 MB SQLite warehouse from the committed `data/processed/trip_logs.csv.xz`
 (~52 s) during the image build, so nothing large has to live in git. Step-by-step
 instructions, sizing notes and how to keep commuter reports on a persistent disk are in
 [`DEPLOY.md`](DEPLOY.md).
