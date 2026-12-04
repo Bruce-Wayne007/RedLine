@@ -1,0 +1,4 @@
+# Vercel's FastAPI preset reads the entrypoint from here.
+# (It detects backend/main.py but refuses to guess, so this line is required.)
+[tool.vercel]
+entrypoint = "backend.main:app"

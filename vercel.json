@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "backend/main.py": {
+      "maxDuration": 60,
+      "memory": 1024,
+      "includeFiles": "{data,ml,frontend,database,scripts}/**"
+    }
+  }
+}

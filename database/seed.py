@@ -50,6 +50,8 @@ def bulk_insert(conn: sqlite3.Connection, sql: str, df: pd.DataFrame, chunk: int
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", default=os.environ.get("REDLINE_DB", str(ROOT / "data" / "redline.db")))
+    ap.add_argument("--days", type=int, default=0,
+                    help="keep only the last N days of trip_logs (0 = all)")
     args = ap.parse_args()
     db_path = Path(args.db)
     if db_path.exists():
@@ -98,7 +100,19 @@ def main() -> None:
     print(f"  events        {len(ev):>9,}")
 
     # ---- trip_logs (the big one) --------------------------------------
-    tl = pd.read_csv(P / "trip_logs.csv.gz", dtype={"route_id": str, "stop_id": str, "date": str})
+    # the observation log ships xz-compressed (~22 MB, under GitHub's 25 MB web
+    # upload limit); gzip is also accepted for freshly generated data
+    log_path = P / "trip_logs.csv.xz"
+    if not log_path.exists():
+        log_path = P / "trip_logs.csv.gz"
+    tl = pd.read_csv(log_path, dtype={"route_id": str, "stop_id": str, "date": str})
+    if args.days:
+        # serverless hosts (Vercel) have ~512 MB of /tmp, so they build a slim
+        # warehouse with only the most recent N days of observations
+        last_day = pd.to_datetime(tl["date"]).max()
+        cutoff = (last_day - pd.Timedelta(days=args.days - 1)).strftime("%Y-%m-%d")
+        tl = tl[tl["date"] >= cutoff]
+        print(f"  (slim warehouse: last {args.days} days, from {cutoff})")
     bulk_insert(conn, """INSERT INTO trip_logs
         (trip_id, route_id, direction, stop_id, stop_order, date, scheduled_time, actual_time,
          delay_min, crowd_level, crowd_score, hour, dow, rainfall_mm, temperature_c, is_holiday, source)

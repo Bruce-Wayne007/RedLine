@@ -12,6 +12,8 @@ at the site root, so the whole product is one process and one URL.
 from __future__ import annotations
 
 import logging
+import os
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -32,6 +34,19 @@ sys.path.insert(0, str(ROOT / "ml"))    # features.py / predict.py live here
 # SECOND copy of the module (and a second set of models). Register the alias
 # first so both names point at the same module object.
 sys.modules.setdefault("main", sys.modules[__name__])
+
+# --- serverless bootstrap (Vercel) -----------------------------------------
+# Vercel has no writable disk except /tmp and a ~250 MB upload budget, so the
+# 546 MB warehouse cannot ship. Build a 90-day warehouse once per instance
+# (~26 s, ~227 MB) before anything imports the DB path.
+if os.environ.get("VERCEL"):
+    _db = Path(os.environ.get("REDLINE_DB") or "/tmp/redline.db")
+    if not _db.exists():
+        logging.getLogger("redline").info("building slim warehouse at %s ...", _db)
+        subprocess.run([sys.executable, str(ROOT / "database" / "seed.py"),
+                        "--db", str(_db), "--days", "90"], check=True)
+        logging.getLogger("redline").info("slim warehouse ready")
+    os.environ["REDLINE_DB"] = str(_db)
 
 from routers import catalog, feedback, insights, predict  # noqa: E402
 
