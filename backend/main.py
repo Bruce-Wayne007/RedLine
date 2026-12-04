@@ -71,7 +71,13 @@ if os.environ.get("VERCEL"):
             print("[boot] ALL SEED ATTEMPTS FAILED", flush=True)
     os.environ["REDLINE_DB"] = str(_db)
 
-from routers import catalog, feedback, insights, predict  # noqa: E402
+IMPORT_ERROR = ""
+try:
+    from routers import catalog, feedback, insights, predict  # noqa: E402
+except Exception:  # noqa: BLE001 - surface the reason instead of dying at import
+    import traceback
+    IMPORT_ERROR = traceback.format_exc()
+    print("[boot] ROUTER IMPORT FAILED\n" + IMPORT_ERROR, flush=True)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("redline")
@@ -160,10 +166,11 @@ async def unhandled(request: Request, exc: Exception):
 # ---------------------------------------------------------------------------
 # API
 # ---------------------------------------------------------------------------
-app.include_router(catalog.router, prefix="/api")
-app.include_router(predict.router, prefix="/api")
-app.include_router(feedback.router, prefix="/api")
-app.include_router(insights.router, prefix="/api")
+if not IMPORT_ERROR:
+    app.include_router(catalog.router, prefix="/api")
+    app.include_router(predict.router, prefix="/api")
+    app.include_router(feedback.router, prefix="/api")
+    app.include_router(insights.router, prefix="/api")
 
 
 @app.get("/api", include_in_schema=False)
@@ -175,16 +182,23 @@ def api_root():
 def boot_status():
     """Diagnostics for the serverless cold start (empty on a normal machine)."""
     db = Path(os.environ.get("REDLINE_DB", ROOT / "data" / "redline.db"))
+    probes = ["backend/routers/predict.py", "backend/db.py", "ml/predict.py",
+              "ml/artifacts/meta.json", "data/processed/routes.csv",
+              "data/processed/trip_logs.csv.gz", "data/processed/trip_logs.csv.xz",
+              "data/raw/weather_hourly.csv", "database/seed.py", "frontend/index.html"]
     info = {
         "platform": "vercel" if os.environ.get("VERCEL") else "local",
         "db_path": str(db),
         "db_exists": db.exists(),
         "db_mb": round(db.stat().st_size / 1e6, 1) if db.exists() else 0,
         "seed_error": BOOT_ERROR,
+        "import_error": IMPORT_ERROR,
+        "files": {p: (ROOT / p).exists() for p in probes},
+        "routes_loaded": len(app.routes),
         "cwd": os.getcwd(),
-        "data_dir": (ROOT / "data" / "processed").exists(),
     }
-    return JSONResponse(info, status_code=200 if db.exists() and not BOOT_ERROR else 503)
+    ok = db.exists() and not BOOT_ERROR and not IMPORT_ERROR
+    return JSONResponse(info, status_code=200 if ok else 503)
 
 
 # ---------------------------------------------------------------------------

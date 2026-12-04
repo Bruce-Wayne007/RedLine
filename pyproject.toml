@@ -1,4 +1,24 @@
-# Vercel's FastAPI preset reads the entrypoint from here.
-# (It detects backend/main.py but refuses to guess, so this line is required.)
+[project]
+name = "redline"
+version = "1.0.0"
+description = "RedLine Hyderabad - bus delay and crowd prediction (FastAPI + LightGBM)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "pydantic>=2.6",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "scikit-learn>=1.4",
+    "xgboost>=2.0",
+    "lightgbm>=4.3",
+    "shap>=0.45",
+    "joblib>=1.3",
+    "holidays>=0.50",
+    "requests>=2.31",
+]
+
+# Vercel's FastAPI preset builds with uv and reads the entrypoint from here.
+# (It detects backend/main.py but refuses to guess the app variable.)
 [tool.vercel]
 entrypoint = "backend.main:app"
