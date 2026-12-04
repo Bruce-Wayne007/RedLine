@@ -113,6 +113,19 @@ per-invocation time limit, so the app adapts instead of shipping the full wareho
   chunks (peak RSS ~260 MB) because loading all 1.98M rows would hit the 1 GB function cap.
 - Function config: `maxDuration: 60`, `memory: 1024`, `includeFiles` glob.
 
+### Function size budget (500 MB)
+
+Vercel caps a single function at **500 MB including its dependencies**. The first
+attempt bundled 622.99 MB and was rejected with `LAMBDA_SIZE_EXCEEDED`, because
+`pyproject.toml` listed the *training* dependencies too — xgboost alone pulls
+~290 MB of NVIDIA CUDA libraries, and scikit-learn adds ~140 MB with scipy.
+
+`pyproject.toml` therefore lists **runtime dependencies only** (fastapi, pydantic,
+pandas, numpy, lightgbm, shap, joblib, holidays, requests) for a ~400 MB bundle.
+Training packages stay in `requirements.txt`, which is what the Docker/Render build
+uses. If the bundle ever creeps back over the line, drop `shap` next — it drags in
+scipy, scikit-learn and numba (~200 MB) and only powers the explanation panel.
+
 ### Steps
 
 1. Push this repo to GitHub (same as above).
