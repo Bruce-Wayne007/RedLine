@@ -39,13 +39,29 @@ sys.modules.setdefault("main", sys.modules[__name__])
 # Vercel has no writable disk except /tmp and a ~250 MB upload budget, so the
 # 546 MB warehouse cannot ship. Build a 90-day warehouse once per instance
 # (~26 s, ~227 MB) before anything imports the DB path.
+# The seed is run as a subprocess so its memory is released before the models
+# load. Failures are captured (never raised) so the app still imports and can
+# report what went wrong at /api/boot instead of a bare FUNCTION_INVOCATION_FAILED.
+BOOT_ERROR = ""
 if os.environ.get("VERCEL"):
     _db = Path(os.environ.get("REDLINE_DB") or "/tmp/redline.db")
     if not _db.exists():
-        logging.getLogger("redline").info("building slim warehouse at %s ...", _db)
-        subprocess.run([sys.executable, str(ROOT / "database" / "seed.py"),
-                        "--db", str(_db), "--days", "90"], check=True)
-        logging.getLogger("redline").info("slim warehouse ready")
+        for _days in ("90", "45", "21"):
+            print(f"[boot] seeding {_days}-day warehouse at {_db} ...", flush=True)
+            _p = subprocess.run(
+                [sys.executable, str(ROOT / "database" / "seed.py"),
+                 "--db", str(_db), "--days", _days],
+                capture_output=True, text=True,
+            )
+            print(f"[boot] seed --days {_days} exit={_p.returncode}", flush=True)
+            print((_p.stdout or "")[-4000:], flush=True)
+            print((_p.stderr or "")[-4000:], flush=True)
+            if _p.returncode == 0:
+                break
+            BOOT_ERROR = (f"seed --days {_days} failed (exit {_p.returncode}): "
+                          + ((_p.stderr or _p.stdout or "")[-1500:]))
+        else:
+            print("[boot] ALL SEED ATTEMPTS FAILED", flush=True)
     os.environ["REDLINE_DB"] = str(_db)
 
 from routers import catalog, feedback, insights, predict  # noqa: E402
@@ -146,6 +162,22 @@ app.include_router(insights.router, prefix="/api")
 @app.get("/api", include_in_schema=False)
 def api_root():
     return {"name": "RedLine Hyderabad API", "docs": "/docs", "health": "/api/health"}
+
+
+@app.get("/api/boot", include_in_schema=False)
+def boot_status():
+    """Diagnostics for the serverless cold start (empty on a normal machine)."""
+    db = Path(os.environ.get("REDLINE_DB", ROOT / "data" / "redline.db"))
+    info = {
+        "platform": "vercel" if os.environ.get("VERCEL") else "local",
+        "db_path": str(db),
+        "db_exists": db.exists(),
+        "db_mb": round(db.stat().st_size / 1e6, 1) if db.exists() else 0,
+        "seed_error": BOOT_ERROR,
+        "cwd": os.getcwd(),
+        "data_dir": (ROOT / "data" / "processed").exists(),
+    }
+    return JSONResponse(info, status_code=200 if db.exists() and not BOOT_ERROR else 503)
 
 
 # ---------------------------------------------------------------------------
