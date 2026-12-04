@@ -100,6 +100,7 @@ if os.environ.get("VERCEL"):
         gc.collect()
     os.environ["REDLINE_DB"] = str(_db)
 
+RECENT_ERRORS: list[dict] = []   # last few unhandled errors, for /api/boot
 IMPORT_ERROR = ""
 try:
     from routers import catalog, feedback, insights, predict  # noqa: E402
@@ -186,6 +187,13 @@ async def validation_handler(request: Request, exc: RequestValidationError):
 @app.exception_handler(Exception)
 async def unhandled(request: Request, exc: Exception):
     log.exception("unhandled error on %s", request.url.path)
+    import traceback
+    RECENT_ERRORS.append({
+        "path": request.url.path,
+        "type": type(exc).__name__,
+        "trace": traceback.format_exc()[-2500:],
+    })
+    del RECENT_ERRORS[:-5]
     return JSONResponse(status_code=500, content={
         "error": "server_error",
         "message": "Something went wrong on our side. Please try again in a moment.",
@@ -224,6 +232,7 @@ def boot_status():
         "import_error": IMPORT_ERROR,
         "files": {p: (ROOT / p).exists() for p in probes},
         "routes_loaded": len(app.routes),
+        "recent_errors": RECENT_ERRORS,
         "cwd": os.getcwd(),
     }
     ok = db.exists() and not BOOT_ERROR and not IMPORT_ERROR
