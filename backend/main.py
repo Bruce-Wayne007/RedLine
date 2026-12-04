@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import logging
 import os
-import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -37,38 +36,68 @@ sys.modules.setdefault("main", sys.modules[__name__])
 
 # --- serverless bootstrap (Vercel) -----------------------------------------
 # Vercel has no writable disk except /tmp and a ~250 MB upload budget, so the
-# 546 MB warehouse cannot ship. Build a 90-day warehouse once per instance
-# (~26 s, ~227 MB) before anything imports the DB path.
-# The seed is run as a subprocess so its memory is released before the models
-# load. Failures are captured (never raised) so the app still imports and can
-# report what went wrong at /api/boot instead of a bare FUNCTION_INVOCATION_FAILED.
+# 546 MB warehouse cannot ship. Build a 60-day warehouse once per instance
+# (~21 s, ~152 MB) before anything imports the DB path.
+# The seed runs IN-PROCESS: on Vercel the function runs from a uv virtualenv
+# while sys.executable points at a bare system Python, so a subprocess would
+# start without pandas. Failures are captured (never raised) so the app still
+# imports and reports what went wrong at /api/boot.
 BOOT_ERROR = ""
+MIN_DB_BYTES = 20_000_000      # anything smaller is a truncated/empty warehouse
+
+
+def _db_ok(p: Path) -> bool:
+    try:
+        return p.exists() and p.stat().st_size >= MIN_DB_BYTES
+    except OSError:
+        return False
+
+
+def _run_seed(db: Path, days: int) -> None:
+    """Execute database/seed.py's main() in this process (sys.argv is patched)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("redline_seed", ROOT / "database" / "seed.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    saved, sys.argv = sys.argv, ["seed.py", "--db", str(db), "--days", str(days)]
+    try:
+        mod.main()
+    finally:
+        sys.argv = saved
+
+
 if os.environ.get("VERCEL"):
     _db = Path(os.environ.get("REDLINE_DB") or "/tmp/redline.db")
-    if not _db.exists():
+    if not _db_ok(_db):
+        for _sfx in ("", "-wal", "-shm"):
+            Path(str(_db) + _sfx).unlink(missing_ok=True)
         # build into a scratch file and rename only when complete, so a seed that
         # is killed by the platform can never be mistaken for a finished warehouse
         _tmp = Path(str(_db) + ".building")
         _tmp.unlink(missing_ok=True)
         for _days in ("60", "40", "20"):
             print(f"[boot] seeding {_days}-day warehouse at {_db} ...", flush=True)
-            _p = subprocess.run(
-                [sys.executable, str(ROOT / "database" / "seed.py"),
-                 "--db", str(_tmp), "--days", _days],
-                capture_output=True, text=True,
-            )
-            print(f"[boot] seed --days {_days} exit={_p.returncode}", flush=True)
-            print((_p.stdout or "")[-4000:], flush=True)
-            print((_p.stderr or "")[-4000:], flush=True)
-            if _p.returncode == 0:
+            try:
+                _run_seed(_tmp, int(_days))
+                if not _db_ok(_tmp):
+                    raise RuntimeError(f"seed produced only {_tmp.stat().st_size} bytes")
                 for _sfx in ("", "-wal", "-shm"):
-                    Path(str(_tmp) + _sfx).replace(str(_db) + _sfx) \
-                        if Path(str(_tmp) + _sfx).exists() else None
+                    _src = Path(str(_tmp) + _sfx)
+                    if _src.exists():
+                        _src.replace(str(_db) + _sfx)
+                BOOT_ERROR = ""
+                print(f"[boot] warehouse ready ({_db.stat().st_size / 1e6:.0f} MB)", flush=True)
                 break
-            BOOT_ERROR = (f"seed --days {_days} failed (exit {_p.returncode}): "
-                          + ((_p.stderr or _p.stdout or "")[-1500:]))
+            except Exception:  # noqa: BLE001 - report, don't kill the app
+                import traceback
+                BOOT_ERROR = f"seed --days {_days} failed:\n{traceback.format_exc()[-1500:]}"
+                print("[boot] " + BOOT_ERROR, flush=True)
+                _tmp.unlink(missing_ok=True)
         else:
             print("[boot] ALL SEED ATTEMPTS FAILED", flush=True)
+        import gc
+        gc.collect()
     os.environ["REDLINE_DB"] = str(_db)
 
 IMPORT_ERROR = ""

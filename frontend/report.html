@@ -114,12 +114,16 @@ $('route').addEventListener('change', () => {
 bindStopSearch($('stop'), $('stop-suggestions'), () => $('route').value, null);
 
 async function init() {
-  const routes = await apiGet('/routes');
-  $('route').innerHTML = '<option value="">Choose a route</option>' + routes.map((r) =>
-    `<option value="${esc(r.route_id)}">${esc(r.route_number)} — ${esc(r.name)}</option>`).join('');
-  if (params.get('route')) $('route').value = params.get('route');
-  refreshEnable();
-  loadRecent();
+  await fillRouteSelect($('route'), {
+    placeholder: 'Choose a route',
+    onLoaded: (rs) => {
+      if (params.get('route') && rs.some((r) => r.route_id === params.get('route'))) {
+        $('route').value = params.get('route');
+      }
+      refreshEnable();
+    },
+  });
+  loadRecent().catch((e) => toast(e.message, true));
 }
 
 async function loadRecent() {

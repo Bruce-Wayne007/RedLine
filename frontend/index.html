@@ -126,12 +126,13 @@ const $ = (id) => document.getElementById(id);
 let routes = [];
 
 async function loadRoutes() {
-  routes = await apiGet('/routes');
-  const sel = $('route');
-  sel.innerHTML = '<option value="">Choose a route</option>' + routes.map((r) =>
-    `<option value="${esc(r.route_id)}">${esc(r.route_number)} — ${esc(r.name)}</option>`).join('');
-  sel.value = routes.some((r) => r.route_id === '300') ? '300' : routes[0]?.route_id;
-  await pickDefaultStop();
+  routes = await fillRouteSelect($('route'), {
+    placeholder: 'Choose a route',
+    onLoaded: async (rs) => {
+      $('route').value = rs.some((r) => r.route_id === '300') ? '300' : rs[0]?.route_id;
+      await pickDefaultStop();
+    },
+  }) || [];
 }
 
 async function pickDefaultStop() {

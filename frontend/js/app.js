@@ -25,6 +25,31 @@ async function apiPost(path, body) {
   return res.json();
 }
 
+/* ---------- route dropdown ----------
+   Fills a <select> with the 14 routes. If the API is down (a cold start on a
+   serverless host can take ~30 s) it shows a retry option instead of leaving
+   "Loading routes…" on screen forever. */
+async function fillRouteSelect(sel, { placeholder = 'Choose a route', onLoaded } = {}) {
+  try {
+    const routes = await apiGet('/routes');
+    sel.innerHTML = `<option value="">${esc(placeholder)}</option>` + routes.map((r) =>
+      `<option value="${esc(r.route_id)}">${esc(r.route_number)} — ${esc(r.name)}</option>`).join('');
+    sel.onchange = null;
+    if (onLoaded) await onLoaded(routes);
+    return routes;
+  } catch (err) {
+    sel.innerHTML = '<option value="">Routes unavailable — click here to retry</option>';
+    sel.onchange = async () => {
+      sel.onchange = null;
+      sel.innerHTML = '<option value="">Loading routes…</option>';
+      toast('Retrying…');
+      await fillRouteSelect(sel, { placeholder, onLoaded });
+    };
+    toast(err.message, true);
+    return null;
+  }
+}
+
 /* ---------- formatting ---------- */
 function delayClass(min) { return min <= 2 ? 'on-time' : (min <= 7 ? 'minor' : 'major'); }
 function delayLabel(min) { return min <= 2 ? 'On time' : (min <= 7 ? 'Minor delay' : 'Major delay'); }
