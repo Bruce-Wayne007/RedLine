@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Report your bus — RedLine</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<nav class="nav">
+  <div class="container nav-inner">
+    <a class="logo" href="index.html">
+      <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M4 13h16" stroke="#fff" stroke-width="2"/><circle cx="8" cy="17" r="1.6" fill="#fff"/><circle cx="16" cy="17" r="1.6" fill="#fff"/></svg></span>
+      Red<span>Line</span>
+    </a>
+    <button class="nav-toggle" aria-label="Menu">☰</button>
+    <div class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="explorer.html">Explore</a>
+      <a href="insights.html">Insights</a>
+      <a href="report.html">Report</a>
+      <a href="about.html">How it works</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container section" style="max-width:760px">
+  <div class="eyebrow">10 seconds, that's it</div>
+  <h2>How was your bus?</h2>
+  <p class="small muted mt-8 mb-24">Every report is stored and used in the weekly retraining run. No account, no personal data.</p>
+
+  <form id="report-form" class="card">
+    <div class="form-row">
+      <div class="field">
+        <label for="route">Route</label>
+        <select id="route" required><option value="">Choose a route</option></select>
+      </div>
+      <div class="field typeahead">
+        <label for="stop">Stop (optional)</label>
+        <input id="stop" type="text" placeholder="Where did you catch it?" autocomplete="off" />
+        <div class="suggestions" id="stop-suggestions"></div>
+      </div>
+      <div>
+        <label class="tiny muted">HOW LATE WAS IT?</label>
+        <div class="choice-group mt-8" id="delay-choices">
+          <button type="button" class="choice" data-v="0">On time</button>
+          <button type="button" class="choice" data-v="5">~5 min late</button>
+          <button type="button" class="choice" data-v="15">~15 min late</button>
+          <button type="button" class="choice" data-v="30">30+ min late</button>
+        </div>
+      </div>
+      <div>
+        <label class="tiny muted">HOW CROWDED?</label>
+        <div class="choice-group mt-8" id="crowd-choices" style="grid-template-columns:repeat(3,1fr)">
+          <button type="button" class="choice" data-v="Empty">Empty</button>
+          <button type="button" class="choice" data-v="Moderate">Moderate</button>
+          <button type="button" class="choice" data-v="Packed">Packed</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="note">Anything else? (optional)</label>
+        <textarea id="note" maxlength="240" placeholder="e.g. rain near Koti, bus skipped my stop"></textarea>
+      </div>
+      <button class="btn btn-primary" type="submit" id="submit-btn" disabled>Submit report</button>
+      <p class="tiny" id="form-hint">Pick a delay and a crowd level to enable the button.</p>
+    </div>
+  </form>
+
+  <div id="success" class="card hidden center mt-16" style="border-color:rgba(225,6,0,.5)">
+    <h3>Report saved — thank you</h3>
+    <p class="small muted mt-8" id="success-msg"></p>
+    <a class="btn btn-primary mt-16" href="index.html">Back to predictions</a>
+  </div>
+
+  <section class="mt-32">
+    <div class="section-head"><h3>Recent reports</h3><span class="badge" id="total-badge">—</span></div>
+    <div id="recent" class="card" style="padding:8px"><div class="state small">Loading…</div></div>
+  </section>
+</main>
+
+<footer>
+  <div class="container footer-inner">
+    <span>RedLine Hyderabad</span>
+    <span>Reports are public (route, stop, delay, crowd) — no identity attached.</span>
+  </div>
+</footer>
+
+<script src="js/app.js"></script>
+<script>
+initNav('report.html');
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let delay = null, crowd = null;
+
+function refreshEnable() {
+  $('submit-btn').disabled = !(delay !== null && crowd !== null && $('route').value);
+  $('form-hint').textContent = $('submit-btn').disabled ? 'Pick a delay and a crowd level to enable the button.' : 'Ready — tap Submit.';
+}
+
+function bindChoices(container, onPick) {
+  container.querySelectorAll('.choice').forEach((b) => b.addEventListener('click', () => {
+    container.querySelectorAll('.choice').forEach((x) => x.classList.remove('selected'));
+    b.classList.add('selected');
+    onPick(b.dataset.v);
+  }));
+}
+bindChoices($('delay-choices'), (v) => { delay = +v; refreshEnable(); });
+bindChoices($('crowd-choices'), (v) => { crowd = v; refreshEnable(); });
+$('route').addEventListener('change', () => {
+  $('stop').value = ''; $('stop').dataset.stopId = '';
+  refreshEnable();
+});
+bindStopSearch($('stop'), $('stop-suggestions'), () => $('route').value, null);
+
+async function init() {
+  const routes = await apiGet('/routes');
+  $('route').innerHTML = '<option value="">Choose a route</option>' + routes.map((r) =>
+    `<option value="${esc(r.route_id)}">${esc(r.route_number)} — ${esc(r.name)}</option>`).join('');
+  if (params.get('route')) $('route').value = params.get('route');
+  refreshEnable();
+  loadRecent();
+}
+
+async function loadRecent() {
+  const [list, count] = await Promise.all([
+    apiGet('/reports/recent', { limit: 8 }), apiGet('/reports/count')]);
+  $('total-badge').textContent = `${count.total} reports so far`;
+  $('recent').innerHTML = list.length ? `<div class="table-wrap"><table class="table">
+    <thead><tr><th>Route</th><th>Stop</th><th>When</th><th class="num">Delay</th><th>Crowd</th></tr></thead><tbody>
+    ${list.map((r) => `<tr><td>${esc(r.route_id)}</td><td>${esc(r.stop_name || '—')}</td><td class="muted small">${esc(r.timestamp)}</td>
+      <td class="num">${r.reported_delay === 0 ? 'on time' : '+' + r.reported_delay + ' min'}</td>
+      <td><span class="badge ${r.reported_crowd === 'Packed' ? 'red' : ''}">${esc(r.reported_crowd)}</span></td></tr>`).join('')}
+    </tbody></table></div>` : '<div class="state small">No reports yet — be the first.</div>';
+}
+
+$('report-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('submit-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const res = await apiPost('/report', {
+      route_id: $('route').value,
+      stop_id: $('stop').dataset.stopId || null,
+      reported_delay: delay,
+      reported_crowd: crowd,
+      user_note: $('note').value.trim() || null,
+    });
+    $('report-form').classList.add('hidden');
+    $('success').classList.remove('hidden');
+    $('success-msg').textContent = `${res.message} (${res.total_reports} reports so far.)`;
+    loadRecent();
+  } catch (err) {
+    toast(err.message, true);
+    btn.disabled = false; btn.textContent = 'Submit report';
+  }
+});
+
+init().catch((e) => toast(e.message, true));
+</script>
+</body>
+</html>

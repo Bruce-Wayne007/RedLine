@@ -1,0 +1,113 @@
+erDiagram
+    routes ||--o{ route_stops : "serves"
+    routes ||--o{ schedules : "departs"
+    routes ||--o{ trip_logs : "operates"
+    routes ||--o{ commuter_reports : "reported_on"
+    routes ||--o{ predictions : "predicted_for"
+    stops ||--o{ route_stops : "appears_in"
+    stops ||--o{ trip_logs : "observed_at"
+    stops ||--o{ commuter_reports : "reported_at"
+    stops ||--o{ predictions : "predicted_at"
+
+    routes {
+        TEXT route_id PK
+        TEXT route_number
+        TEXT name
+        TEXT start_stop
+        TEXT end_stop
+        TEXT type
+    }
+    stops {
+        TEXT stop_id PK
+        TEXT name
+        REAL latitude
+        REAL longitude
+        TEXT area
+        INTEGER near_colleges
+        INTEGER near_offices
+    }
+    route_stops {
+        TEXT route_id PK,FK
+        INTEGER direction PK
+        INTEGER stop_order PK
+        TEXT stop_id FK
+        INTEGER scheduled_offset_min
+    }
+    schedules {
+        TEXT schedule_id PK
+        TEXT route_id FK
+        INTEGER direction_id
+        TEXT departure_time
+        INTEGER depart_min
+        TEXT day_type
+    }
+    trip_logs {
+        INTEGER log_id PK
+        TEXT trip_id
+        TEXT route_id FK
+        INTEGER direction
+        TEXT stop_id FK
+        INTEGER stop_order
+        TEXT date
+        TEXT scheduled_time
+        TEXT actual_time
+        REAL delay_min
+        TEXT crowd_level
+        REAL crowd_score
+        INTEGER hour
+        INTEGER dow
+        REAL rainfall_mm
+        REAL temperature_c
+        INTEGER is_holiday
+        TEXT source
+    }
+    weather {
+        TEXT date PK
+        INTEGER hour PK
+        REAL rainfall_mm
+        REAL temperature_c
+        TEXT condition
+    }
+    events {
+        INTEGER event_id PK
+        TEXT date
+        TEXT name
+        TEXT type
+        INTEGER impact_level
+    }
+    commuter_reports {
+        INTEGER report_id PK
+        TEXT route_id FK
+        TEXT stop_id FK
+        TEXT timestamp
+        INTEGER reported_delay
+        TEXT reported_crowd
+        TEXT user_note
+        INTEGER used_in_training
+    }
+    predictions {
+        INTEGER prediction_id PK
+        TEXT route_id FK
+        TEXT stop_id FK
+        TEXT target_time
+        REAL predicted_delay
+        REAL predicted_low
+        REAL predicted_high
+        TEXT predicted_crowd
+        REAL confidence
+        TEXT model_version
+        TEXT created_at
+    }
+    model_registry {
+        TEXT model_version PK
+        TEXT model_type
+        TEXT target
+        TEXT trained_on
+        REAL mae
+        REAL rmse
+        REAL accuracy
+        REAL f1_macro
+        INTEGER n_training_rows
+        TEXT metrics_json
+        TEXT created_at
+    }

@@ -1,0 +1,16 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+# In Render: New + > Blueprint > pick this repo. Render reads this file.
+services:
+  - type: web
+    name: redline
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter            # 512 MB; use "standard" (2 GB) if you hit memory limits
+    region: singapore        # closest Render region to Hyderabad
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PORT            # Render sets this itself; kept explicit for clarity
+        value: 10000
+      - key: PYTHONUNBUFFERED
+        value: "1"

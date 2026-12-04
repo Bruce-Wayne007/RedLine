@@ -1,0 +1,150 @@
+"""
+RedLine Hyderabad - FastAPI application.
+
+Run locally:
+    uvicorn backend.main:app --reload --port 8000
+Interactive docs:
+    http://localhost:8000/docs
+
+The frontend (plain HTML/CSS/JS + Leaflet + Plotly) is served from /frontend
+at the site root, so the whole product is one process and one URL.
+"""
+from __future__ import annotations
+
+import logging
+import sys
+import threading
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))           # so `backend.routers` resolves when run as a module
+sys.path.insert(0, str(ROOT / "backend"))  # so `from db import ...` works inside routers
+sys.path.insert(0, str(ROOT / "ml"))    # features.py / predict.py live here
+
+# When launched as `uvicorn backend.main:app`, this file is module "backend.main".
+# The routers lazily do `from main import get_predictor`, which would create a
+# SECOND copy of the module (and a second set of models). Register the alias
+# first so both names point at the same module object.
+sys.modules.setdefault("main", sys.modules[__name__])
+
+from routers import catalog, feedback, insights, predict  # noqa: E402
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("redline")
+
+app = FastAPI(
+    title="RedLine Hyderabad API",
+    description=(
+        "Bus delay and crowd predictions for 14 TGSRTC routes in Hyderabad.\n\n"
+        "**Data honesty:** routes, stops, coordinates and timetables are real (TGSRTC GTFS). "
+        "Weather is real (Open-Meteo). Delay and crowd observations are **simulated** with a "
+        "documented generative model, because TGSRTC does not publish them."
+    ),
+    version="1.0.0",
+    contact={"name": "RedLine", "url": "https://github.com/"},
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+_predictor = None
+
+
+def get_predictor():
+    """Lazy singleton - loading 3 joblib models takes ~1s, not needed at import."""
+    global _predictor
+    if _predictor is None:
+        from predict import Predictor
+        log.info("loading models ...")
+        _predictor = Predictor()
+        log.info("models ready: %s", _predictor.version)
+    return _predictor
+
+
+@app.on_event("startup")
+def warm_up() -> None:
+    """Load models and prime the SHAP explainer in the background.
+
+    The first explained prediction initialises SHAP (~10 s); doing it here
+    means the first real user never pays that cost.
+    """
+    def _warm() -> None:
+        try:
+            predictor = get_predictor()
+            row = predictor._conn.execute(
+                "SELECT route_id, stop_id FROM route_stops LIMIT 1").fetchone()
+            if row:
+                import pandas as pd
+                predictor.predict(row[0], row[1], pd.Timestamp.now().floor("min"),
+                                  explain=True)
+            log.info("SHAP explainer primed")
+            from routers.insights import insights
+            insights()  # fills the 30-min dashboard cache before the first visitor
+            log.info("insights cache warmed")
+        except Exception as exc:  # pragma: no cover - surfaced by /health instead
+            log.error("model warm-up failed: %s", exc)
+
+    threading.Thread(target=_warm, daemon=True).start()
+
+
+# ---------------------------------------------------------------------------
+# friendly errors
+# ---------------------------------------------------------------------------
+@app.exception_handler(RequestValidationError)
+async def validation_handler(request: Request, exc: RequestValidationError):
+    fields = [".".join(str(p) for p in e["loc"][1:]) or "body" for e in exc.errors()]
+    return JSONResponse(status_code=422, content={
+        "error": "invalid_input",
+        "message": "Some fields need attention: " + ", ".join(fields),
+        "details": exc.errors()[:5],
+    })
+
+
+@app.exception_handler(Exception)
+async def unhandled(request: Request, exc: Exception):
+    log.exception("unhandled error on %s", request.url.path)
+    return JSONResponse(status_code=500, content={
+        "error": "server_error",
+        "message": "Something went wrong on our side. Please try again in a moment.",
+    })
+
+
+# ---------------------------------------------------------------------------
+# API
+# ---------------------------------------------------------------------------
+app.include_router(catalog.router, prefix="/api")
+app.include_router(predict.router, prefix="/api")
+app.include_router(feedback.router, prefix="/api")
+app.include_router(insights.router, prefix="/api")
+
+
+@app.get("/api", include_in_schema=False)
+def api_root():
+    return {"name": "RedLine Hyderabad API", "docs": "/docs", "health": "/api/health"}
+
+
+# ---------------------------------------------------------------------------
+# frontend (mounted last so /api/* wins)
+# ---------------------------------------------------------------------------
+FRONTEND = ROOT / "frontend"
+if FRONTEND.exists():
+    @app.middleware("http")
+    async def no_stale_assets(request: Request, call_next):
+        """Static files are edited between deploys: always revalidate so a
+        browser never runs yesterday's JS against today's API."""
+        response = await call_next(request)
+        if not request.url.path.startswith("/api"):
+            response.headers["Cache-Control"] = "no-cache, must-revalidate"
+        return response
+
+    app.mount("/", StaticFiles(directory=str(FRONTEND), html=True), name="frontend")

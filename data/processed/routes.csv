@@ -1,0 +1,15 @@
+route_id,route_number,name,start_stop,end_stop,type,trip_short_name,total_trips_in_feed
+10H,10H,Kondapur - Secunderabad,Secunderabad,Secunderabad,Metro Express,10H-SILVER-SECUNDERABAD-KONDAPUR,1161
+113M,113M,Mehdipatnam - Uppal,Mehdipatnam,Mehdipatnam,City Ordinary,113M-UPPAL DEPOT-TO-MEHDIPATNAM-UPL,428
+127K,127K,Koti - Kondapur,Kondapur,Kondapur,Metro Express,127K-SILVER ROUTE-KOTI-TO-KONDAPUR,330
+16A,16A,ECIL X Road - Secunderabad,Ecil X Road,Ecil X Road,Metro Express,16A-SILVER-ECIL-TO-SECUNDERABAD-KG,439
+195W,195W,Bachupally - Waverock,Waverock,Waverock,City Ordinary,195W-BACHUPALLY-TO-WAVEROCK,523
+216,216,Lingampally - Koti,Lingampally,Lingampally,Metro Express,216-SILVER-LINGAMPALLY-TO-KOTI,676
+219,219,Patancheruvu - Secunderabad,Secunderabad,Secunderabad,Metro Express,219-SILVER ROUTE-SECUNDERABAD-TO-PATANCHERUVU,2087
+279,279,Ibrahimpatnam - JBS,Ibrahimpatnam,Ibrahimpatnam,Metro Express,279-SILVER-JBS-TO-IBRAHIMPATNAM,635
+290U,290U,JBS - Hayathnagar,Hayathnagar,Hayathnagar,Metro Express,290U-SILVER-JBS-AUTO NAGAR-TO-HAYATHNAGAR,545
+300,300,Uppal X Road - Mehdipatnam,Mehdipatnam,Mehdipatnam,Metro Express,300-SILVER-UPPAL-TO-MEHDIPATNAM,1314
+47L,47L,Secunderabad - Manikonda,Manikonda,Manikonda,City Ordinary,47L-MANIKONDA-TO-SECUNDERABAD-CNT,454
+49M,49M,Secunderabad - Mehdipatnam,Secunderabad,Secunderabad,Metro Express,49M-SILVER-SECUNDERABAD-TO-MEHDIPATNAM,445
+5K,5K,Mehdipatnam - Secunderabad,Secunderabad,Secunderabad,Metro Express,5K-SILVER-SECUNDERABAD-TO-MEHDIPATNAM,314
+8A,8A,Secunderabad - Chandrayangutta,Secunderabad,Secunderabad,Metro Express,8A-SILVER-SECUNDRABAD-TO-CHANDRAYANAGUTTA,783

@@ -1,0 +1,14 @@
+# never bake these into the image
+data/redline.db
+data/redline.db-*
+data/raw/gtfs/
+data/raw/*.zip
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+docs/
+logs/
+*.log
+.env

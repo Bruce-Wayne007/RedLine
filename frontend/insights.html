@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Insights — RedLine</title>
+<link rel="stylesheet" href="css/style.css" />
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  .kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
+  @media (max-width: 760px) { .kpi { grid-template-columns: repeat(2, 1fr); } }
+  .kpi .card { padding: 18px; }
+  .kpi .v { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.03em; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="container nav-inner">
+    <a class="logo" href="index.html">
+      <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M4 13h16" stroke="#fff" stroke-width="2"/><circle cx="8" cy="17" r="1.6" fill="#fff"/><circle cx="16" cy="17" r="1.6" fill="#fff"/></svg></span>
+      Red<span>Line</span>
+    </a>
+    <button class="nav-toggle" aria-label="Menu">☰</button>
+    <div class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="explorer.html">Explore</a>
+      <a href="insights.html">Insights</a>
+      <a href="report.html">Report</a>
+      <a href="about.html">How it works</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container section">
+  <div class="section-head">
+    <div>
+      <div class="eyebrow">Insights</div>
+      <h2>Where and when Hyderabad buses run late</h2>
+      <p class="small muted mt-8" id="range-line">Loading…</p>
+    </div>
+    <span class="badge red" id="obs-badge">—</span>
+  </div>
+
+  <div class="kpi" id="kpis">
+    <div class="card"><div class="tiny muted">AVG DELAY</div><div class="v skeleton" style="height:34px"></div></div>
+    <div class="card"><div class="tiny muted">ON TIME</div><div class="v skeleton" style="height:34px"></div></div>
+    <div class="card"><div class="tiny muted">PACKED TRIPS</div><div class="v skeleton" style="height:34px"></div></div>
+    <div class="card"><div class="tiny muted">WORST ROUTE</div><div class="v skeleton" style="height:34px"></div></div>
+  </div>
+
+  <div class="grid grid-2">
+    <section class="card chart-card">
+      <div class="card-title"><span class="dot"></span><h3>Delay by hour of day</h3></div>
+      <p class="tiny muted mb-8">The two peaks (8–10 and 17–20) are where leaving 10 minutes earlier pays off.</p>
+      <div id="chart-hour" class="chart"></div>
+    </section>
+    <section class="card chart-card">
+      <div class="card-title"><span class="dot"></span><h3>Rain changes everything</h3></div>
+      <p class="tiny muted mb-8">Average delay and crowding by rainfall bucket.</p>
+      <div id="chart-weather" class="chart"></div>
+    </section>
+    <section class="card chart-card">
+      <div class="card-title"><span class="dot"></span><h3>Worst routes</h3></div>
+      <p class="tiny muted mb-8">Average delay over the whole period, all stops.</p>
+      <div id="chart-routes" class="chart"></div>
+    </section>
+    <section class="card chart-card">
+      <div class="card-title"><span class="dot"></span><h3>Weekly heatmap</h3></div>
+      <p class="tiny muted mb-8">Average delay by weekday × hour. Mondays and Fridays burn redder.</p>
+      <div id="chart-heat" class="chart"></div>
+    </section>
+  </div>
+
+  <section class="card mt-16">
+    <div class="card-title"><span class="dot"></span><h3>Crowd mix</h3></div>
+    <div class="grid grid-2" style="align-items:center">
+      <div id="chart-crowd" class="chart" style="min-height:280px"></div>
+      <div>
+        <p class="small muted">About a third of observed trips are packed. Packed trips cluster in the morning inbound peak and on college corridors like 8A (old city), 5K and 113M.</p>
+        <p class="tiny mt-16">Source: <code>v_route_stats</code> and <code>trip_logs</code> in the RedLine warehouse. Delay/crowd values are simulated — see <a href="about.html" style="text-decoration:underline">How it works</a>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container footer-inner">
+    <span>RedLine Hyderabad</span>
+    <span>Charts built with Plotly · data from /api/insights</span>
+  </div>
+</footer>
+
+<script src="js/app.js"></script>
+<script>
+initNav('insights.html');
+const $ = (id) => document.getElementById(id);
+
+const baseLayout = {
+  paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+  font: { color: '#9A9A9A', family: 'Inter, system-ui', size: 12 },
+  margin: { t: 10, l: 50, r: 10, b: 40 },
+  xaxis: { gridcolor: '#1f1f1f', zeroline: false, automargin: true },
+  yaxis: { gridcolor: '#1f1f1f', zeroline: false, automargin: true },
+  hoverlabel: { bgcolor: '#1A1A1A', bordercolor: '#333', font: { color: '#fff' } },
+};
+const cfg = { displayModeBar: false, responsive: true };
+
+function redScale(v, max) {
+  const t = Math.min(v / (max || 1), 1);
+  const r = Math.round(120 + t * 105), g = Math.round(120 - t * 110), b = Math.round(120 - t * 110);
+  return `rgb(${r},${g},${b})`;
+}
+
+async function load() {
+  const d = await apiGet('/insights');
+  const k = d.kpi;
+  $('range-line').textContent = `${k.first_day} → ${k.last_day} · ${d.routes.length} routes · ${Object.keys(d.crowd_mix).length} crowd classes`;
+  $('obs-badge').textContent = `${Number(k.observations).toLocaleString()} observations`;
+  const worst = d.routes[0];
+  $('kpis').innerHTML = `
+    <div class="card"><div class="tiny muted">AVG DELAY</div><div class="v">+${k.avg_delay} <span class="small muted">min</span></div></div>
+    <div class="card"><div class="tiny muted">ON TIME</div><div class="v">${k.on_time_pct}%</div></div>
+    <div class="card"><div class="tiny muted">PACKED TRIPS</div><div class="v red">${k.packed_pct}%</div></div>
+    <div class="card"><div class="tiny muted">WORST ROUTE</div><div class="v">${esc(worst.route_id)} <span class="small muted">+${worst.avg_delay} min</span></div></div>`;
+
+  // delay by hour
+  const hx = d.by_hour.map((r) => `${String(r.hour).padStart(2, '0')}:00`);
+  const hy = d.by_hour.map((r) => r.avg_delay);
+  Plotly.newPlot('chart-hour', [{
+    x: hx, y: hy, type: 'bar', marker: { color: hy.map((v) => redScale(v, Math.max(...hy))) },
+    hovertemplate: '%{x}<br>avg delay %{y:.1f} min<extra></extra>',
+  }], { ...baseLayout, yaxis: { ...baseLayout.yaxis, title: 'minutes' } }, cfg);
+
+  // weather
+  const wl = d.by_weather.map((r) => r.bucket);
+  Plotly.newPlot('chart-weather', [
+    { x: wl, y: d.by_weather.map((r) => r.avg_delay), type: 'bar', name: 'delay (min)', marker: { color: '#E10600' }, hovertemplate: '%{x}<br>%{y:.1f} min<extra></extra>' },
+    { x: wl, y: d.by_weather.map((r) => r.avg_crowd / 10), type: 'scatter', mode: 'lines+markers', name: 'crowd (÷10)', line: { color: '#FFFFFF', width: 2 }, yaxis: 'y2', hovertemplate: '%{x}<br>crowd %{y:.1f}<extra></extra>' },
+  ], { ...baseLayout, yaxis: { ...baseLayout.yaxis, title: 'delay (min)' },
+       yaxis2: { overlaying: 'y', side: 'right', showgrid: false, color: '#fff' },
+       legend: { orientation: 'h', y: 1.15 } }, cfg);
+
+  // routes
+  const rs = [...d.routes].sort((a, b) => a.avg_delay - b.avg_delay);
+  Plotly.newPlot('chart-routes', [{
+    x: rs.map((r) => r.avg_delay), y: rs.map((r) => `${r.route_id} · ${r.name.split(' - ')[0]}`),
+    type: 'bar', orientation: 'h', marker: { color: rs.map((r) => redScale(r.avg_delay, Math.max(...rs.map((x) => x.avg_delay)))) },
+    hovertemplate: '%{y}<br>%{x:.1f} min avg<extra></extra>',
+  }], { ...baseLayout, margin: { t: 10, l: 160, r: 10, b: 40 }, xaxis: { ...baseLayout.xaxis, title: 'avg delay (min)' } }, cfg);
+
+  // heatmap
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const z = days.map(() => Array(24).fill(null));
+  d.heatmap.forEach((r) => { z[r.dow][r.hour] = r.avg_delay; });
+  Plotly.newPlot('chart-heat', [{
+    z, x: Array.from({ length: 24 }, (_, i) => `${i}h`), y: days, type: 'heatmap',
+    colorscale: [[0, '#141414'], [0.35, '#5a0000'], [0.7, '#b00500'], [1, '#ff2a20']],
+    hovertemplate: '%{y} %{x}<br>avg delay %{z:.1f} min<extra></extra>', showscale: false,
+  }], { ...baseLayout, margin: { t: 10, l: 50, r: 10, b: 40 } }, cfg);
+
+  // crowd mix
+  const order = ['Empty', 'Moderate', 'Packed'];
+  Plotly.newPlot('chart-crowd', [{
+    labels: order, values: order.map((c) => d.crowd_mix[c] || 0), type: 'pie', hole: 0.62,
+    marker: { colors: ['#4a4a4a', '#FF6B6B', '#E10600'] },
+    textinfo: 'percent', textfont: { color: '#fff' },
+    hovertemplate: '%{label}: %{value:,} trips<extra></extra>',
+  }], { ...baseLayout, showlegend: true, legend: { font: { color: '#9A9A9A' } } }, cfg);
+}
+
+load().catch((e) => toast(e.message, true));
+</script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Route explorer — RedLine</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="css/style.css" />
+<style>
+  .explorer-layout { display: grid; grid-template-columns: 320px 1fr; gap: 18px; }
+  @media (max-width: 900px) { .explorer-layout { grid-template-columns: 1fr; } #map { height: 60vh; } }
+  .stop-list { max-height: 560px; overflow-y: auto; padding-right: 4px; }
+  .stop-item { display: flex; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 10px; cursor: pointer; }
+  .stop-item:hover { background: #202020; }
+  .stop-item .idx { width: 22px; height: 22px; border-radius: 6px; background: #262626; color: var(--muted);
+    font-size: 0.72rem; display: grid; place-items: center; flex: 0 0 22px; }
+  .stop-item .nm { font-size: 0.86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stop-item .off { margin-left: auto; font-size: 0.72rem; color: var(--dim); }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="container nav-inner">
+    <a class="logo" href="index.html">
+      <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M4 13h16" stroke="#fff" stroke-width="2"/><circle cx="8" cy="17" r="1.6" fill="#fff"/><circle cx="16" cy="17" r="1.6" fill="#fff"/></svg></span>
+      Red<span>Line</span>
+    </a>
+    <button class="nav-toggle" aria-label="Menu">☰</button>
+    <div class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="explorer.html">Explore</a>
+      <a href="insights.html">Insights</a>
+      <a href="report.html">Report</a>
+      <a href="about.html">How it works</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container section">
+  <div class="section-head">
+    <div>
+      <div class="eyebrow">Route explorer</div>
+      <h2>Every stop, on the map</h2>
+      <p class="small muted mt-8">Tap a stop marker to see its current prediction. Lines are the real TGSRTC route geometry from the GTFS feed.</p>
+    </div>
+  </div>
+
+  <div class="chip-row" id="route-chips"></div>
+
+  <div class="explorer-layout">
+    <aside class="card" style="padding:18px">
+      <div class="spread mb-16">
+        <h3 id="side-title">Stops</h3>
+        <span class="badge" id="side-count">—</span>
+      </div>
+      <div class="stop-list" id="stop-list"><div class="skeleton" style="height:20px"></div></div>
+    </aside>
+    <div class="card" style="padding:10px"><div id="map"></div></div>
+  </div>
+</main>
+
+<footer>
+  <div class="container footer-inner">
+    <span>RedLine Hyderabad · map © Esri, © OpenStreetMap contributors</span>
+    <span>Delay &amp; crowd observations are simulated</span>
+  </div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/app.js"></script>
+<script>
+initNav('explorer.html');
+const $ = (id) => document.getElementById(id);
+
+const map = L.map('map', { zoomControl: true, scrollWheelZoom: true }).setView([17.40, 78.49], 11);
+// Esri's dark gray canvas: free, no API key, and matches the red/black theme
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+  attribution: '&copy; Esri &copy; OpenStreetMap contributors', maxZoom: 16,
+}).addTo(map);
+
+let layer = L.layerGroup().addTo(map);
+let routes = [];
+
+async function init() {
+  routes = await apiGet('/routes');
+  $('route-chips').innerHTML = routes.map((r) =>
+    `<button class="route-chip" data-id="${esc(r.route_id)}">${esc(r.route_number)} <span class="muted">${esc(r.type)}</span></button>`).join('');
+  document.querySelectorAll('.route-chip').forEach((c) => c.addEventListener('click', () => selectRoute(c.dataset.id)));
+  const first = routes.find((r) => r.route_id === '300') || routes[0];
+  if (first) selectRoute(first.route_id);
+}
+
+async function selectRoute(routeId) {
+  document.querySelectorAll('.route-chip').forEach((c) => c.classList.toggle('active', c.dataset.id === routeId));
+  layer.clearLayers();
+  const d = await apiGet(`/routes/${encodeURIComponent(routeId)}`);
+  const fwd = d.stops.filter((s) => s.direction === 0);
+
+  $('side-title').textContent = `${d.route.route_number} · ${d.route.name}`;
+  $('side-count').textContent = `${fwd.length} stops`;
+
+  if (d.shape && d.shape.length) {
+    const line = L.polyline(d.shape, { color: '#E10600', weight: 4, opacity: 0.85 }).addTo(layer);
+    map.fitBounds(line.getBounds(), { padding: [30, 30] });
+  }
+
+  $('stop-list').innerHTML = fwd.map((s, i) =>
+    `<div class="stop-item" data-i="${i}"><span class="idx">${i + 1}</span><span class="nm">${esc(s.name)}</span><span class="off">+${s.scheduled_offset_min}m</span></div>`).join('');
+
+  fwd.forEach((s, i) => {
+    const marker = L.circleMarker([s.latitude, s.longitude], {
+      radius: 6, color: '#fff', weight: 1.5, fillColor: '#E10600', fillOpacity: 0.9,
+    }).addTo(layer);
+    marker.bindPopup(`<strong>${esc(s.name)}</strong><br><span style="color:#9A9A9A">${esc(s.area || '')} · stop ${i + 1} · +${s.scheduled_offset_min} min from origin</span><br>
+      <button class="btn btn-primary btn-sm" style="margin-top:8px" data-predict="${esc(s.stop_id)}">Predict here</button>`);
+    marker.on('popupopen', (e) => {
+      const btn = e.popup.getElement().querySelector('[data-predict]');
+      if (btn) btn.addEventListener('click', () => {
+        location.href = `result.html?route=${encodeURIComponent(routeId)}&stop=${encodeURIComponent(s.stop_id)}`;
+      });
+    });
+    marker._stopIdx = i;
+    marker.on('click', () => highlight(i));
+    markers.push(marker);
+  });
+}
+
+let markers = [];
+function highlight(i) {
+  document.querySelectorAll('.stop-item').forEach((el) => {
+    el.style.background = el.dataset.i === String(i) ? '#2a1010' : '';
+  });
+}
+document.addEventListener('click', (e) => {
+  const item = e.target.closest('.stop-item');
+  if (!item) return;
+  const i = +item.dataset.i;
+  highlight(i);
+  const m = markers[i];
+  if (m) { map.panTo(m.getLatLng()); m.openPopup(); }
+});
+
+init().catch((err) => toast(err.message, true));
+</script>
+</body>
+</html>

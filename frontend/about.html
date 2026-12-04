@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How it works — RedLine</title>
+<link rel="stylesheet" href="css/style.css" />
+<style>
+  .step { display: grid; grid-template-columns: 46px 1fr; gap: 16px; align-items: start; }
+  .step .n { width: 46px; height: 46px; border-radius: 14px; background: rgba(225,6,0,.14); color: var(--red);
+    display: grid; place-items: center; font-weight: 800; font-size: 1.1rem; }
+  .honest { border-left: 3px solid var(--red); padding-left: 18px; }
+  .honest li { margin-bottom: 8px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="container nav-inner">
+    <a class="logo" href="index.html">
+      <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M4 13h16" stroke="#fff" stroke-width="2"/><circle cx="8" cy="17" r="1.6" fill="#fff"/><circle cx="16" cy="17" r="1.6" fill="#fff"/></svg></span>
+      Red<span>Line</span>
+    </a>
+    <button class="nav-toggle" aria-label="Menu">☰</button>
+    <div class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="explorer.html">Explore</a>
+      <a href="insights.html">Insights</a>
+      <a href="report.html">Report</a>
+      <a href="about.html">How it works</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container section">
+  <div class="eyebrow">About RedLine</div>
+  <h2>Two models, one question: should I leave now?</h2>
+  <p class="lead small muted mt-8" style="max-width:700px">RedLine predicts the delay and the crowd level for a bus arriving at a specific stop at a specific time. It was built for Hyderabad commuters who plan around TGSRTC buses every day.</p>
+
+  <div class="grid grid-3 mt-32">
+    <div class="card step"><div class="n">1</div><div><h3>Real foundation</h3><p class="small muted mt-8">14 routes, 550 stops and every scheduled departure come from the TGSRTC GTFS feed. Weather is hourly ERA5 data from Open-Meteo.</p></div></div>
+    <div class="card step"><div class="n">2</div><div><h3>Two models</h3><p class="small muted mt-8">A regression model predicts delay in minutes with an 80% range. A classifier predicts Empty / Moderate / Packed.</p></div></div>
+    <div class="card step"><div class="n">3</div><div><h3>Your reports</h3><p class="small muted mt-8">Every report becomes a labelled observation. The model retrains weekly and keeps the better version.</p></div></div>
+  </div>
+
+  <section class="card mt-32">
+    <div class="card-title"><span class="dot"></span><h3>Model card</h3></div>
+    <div id="model-card"><div class="skeleton" style="height:120px"></div></div>
+  </section>
+
+  <section class="card mt-16" id="loop-card">
+    <div class="card-title"><span class="dot"></span><h3>Feedback loop</h3></div>
+    <div id="loop"><div class="skeleton" style="height:60px"></div></div>
+  </section>
+
+  <section class="card mt-16">
+    <div class="card-title"><span class="dot"></span><h3>What is real and what is simulated</h3></div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Data</th><th>Source</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Routes, stops, coordinates</td><td>TGSRTC GTFS (Open Data Telangana)</td><td><span class="badge">real</span></td></tr>
+          <tr><td>Scheduled timetables</td><td>TGSRTC GTFS</td><td><span class="badge">real</span></td></tr>
+          <tr><td>Weather (rain, temperature)</td><td>Open-Meteo ERA5</td><td><span class="badge">real</span></td></tr>
+          <tr><td>Holidays and festivals</td><td>Published Telangana calendar</td><td><span class="badge">real</span></td></tr>
+          <tr><td>Delay observations</td><td>Generative model calibrated to Indian city-bus reliability</td><td><span class="badge red">simulated</span></td></tr>
+          <tr><td>Crowd observations</td><td>Generative model (demand × zone × weather × calendar)</td><td><span class="badge red">simulated</span></td></tr>
+          <tr><td>Commuter reports</td><td>You</td><td><span class="badge">real, once submitted</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card mt-16">
+    <div class="card-title"><span class="dot"></span><h3>Honest limitations</h3></div>
+    <ul class="honest small">
+      <li><strong>Delay and crowd data are simulated.</strong> TGSRTC does not publish historical delay or occupancy. The models learn real patterns (peaks, rain, calendar) from a documented generator, not from measured buses. Treat predictions as indicative.</li>
+      <li><strong>14 routes out of 1,031.</strong> The GTFS feed covers the whole state; RedLine currently covers 14 Hyderabad corridors.</li>
+      <li><strong>No live vehicle positions.</strong> The app does not consume GTFS-Realtime (TGSRTC does not publish a public feed). Lag features use the latest stored observations.</li>
+      <li><strong>Timetable granularity.</strong> The feed publishes one all-week service pattern, so weekday/weekend differences are modelled on the demand side.</li>
+      <li><strong>Crowd thresholds</strong> (Empty &lt;35, Moderate 35–70, Packed &gt;70 on a 0–100 index) are assumptions, not official TGSRTC load factors.</li>
+    </ul>
+  </section>
+
+  <section class="card mt-16">
+    <div class="card-title"><span class="dot"></span><h3>Under the hood</h3></div>
+    <p class="small muted">FastAPI + SQLite warehouse (1.98M observations) · scikit-learn, XGBoost and LightGBM compared with a chronological split · LightGBM quantile models for prediction intervals · SHAP for plain-English explanations · plain HTML/CSS/JS frontend with Leaflet and Plotly.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="container footer-inner">
+    <span>RedLine Hyderabad · contains data provided by TGSRTC (GTFS)</span>
+    <span>Weather: Open-Meteo</span>
+  </div>
+</footer>
+
+<script src="js/app.js"></script>
+<script>
+initNav('about.html');
+const $ = (id) => document.getElementById(id);
+
+async function load() {
+  const a = await apiGet('/about');
+  const active = a.active_versions || {};
+  const delayModels = a.models.filter((m) => m.target === 'delay');
+  const crowdModels = a.models.filter((m) => m.target === 'crowd');
+  const bestDelay = delayModels.find((m) => m.model_version === active.delay) || delayModels[0];
+  const bestCrowd = crowdModels.find((m) => m.model_version === active.crowd) || crowdModels[0];
+
+  $('model-card').innerHTML = `
+    <div class="grid grid-2">
+      <div>
+        <div class="tiny muted">DELAY MODEL</div>
+        <div style="font-size:1.5rem;font-weight:800">${esc(bestDelay ? bestDelay.model_type : '—')}</div>
+        <div class="small muted">version ${esc(active.delay || '—')} · trained on ${esc(bestDelay ? bestDelay.trained_on : '—')}</div>
+        <div class="row mt-16">
+          <div><div class="tiny muted">MEAN ABS. ERROR</div><div style="font-size:2rem;font-weight:800" class="red">${bestDelay && bestDelay.mae ? bestDelay.mae.toFixed(2) : '—'} <span class="small muted">min</span></div></div>
+          <div style="margin-left:28px"><div class="tiny muted">RMSE</div><div style="font-size:2rem;font-weight:800">${bestDelay && bestDelay.rmse ? bestDelay.rmse.toFixed(2) : '—'} <span class="small muted">min</span></div></div>
+        </div>
+        <p class="tiny mt-8">80% prediction range covers ${a.interval ? Math.round(a.interval.coverage * 100) : '—'}% of held-out trips.</p>
+      </div>
+      <div>
+        <div class="tiny muted">CROWD MODEL</div>
+        <div style="font-size:1.5rem;font-weight:800">${esc(bestCrowd ? bestCrowd.model_type : '—')}</div>
+        <div class="small muted">version ${esc(active.crowd || '—')}</div>
+        <div class="row mt-16">
+          <div><div class="tiny muted">ACCURACY</div><div style="font-size:2rem;font-weight:800">${bestCrowd && bestCrowd.accuracy ? Math.round(bestCrowd.accuracy * 100) : '—'}%</div></div>
+          <div style="margin-left:28px"><div class="tiny muted">MACRO F1</div><div style="font-size:2rem;font-weight:800">${bestCrowd && bestCrowd.f1_macro ? bestCrowd.f1_macro.toFixed(2) : '—'}</div></div>
+        </div>
+        <p class="tiny mt-8">Evaluated on 2026-10-16 → 2026-12-03 (never seen during training).</p>
+      </div>
+    </div>
+    <div class="table-wrap mt-24">
+      <table class="table"><thead><tr><th>Model</th><th>Target</th><th class="num">MAE</th><th class="num">RMSE</th><th class="num">Accuracy</th><th class="num">Macro F1</th></tr></thead><tbody>
+      ${a.models.map((m) => `<tr><td>${esc(m.model_version)}</td><td>${esc(m.target)}</td>
+        <td class="num">${m.mae ? m.mae.toFixed(2) : '—'}</td><td class="num">${m.rmse ? m.rmse.toFixed(2) : '—'}</td>
+        <td class="num">${m.accuracy ? (m.accuracy * 100).toFixed(1) + '%' : '—'}</td><td class="num">${m.f1_macro ? m.f1_macro.toFixed(2) : '—'}</td></tr>`).join('')}
+      </tbody></table>
+    </div>
+    <p class="tiny mt-16">Training window ${esc(a.data.from || '')} → ${esc(a.data.to || '')}. ${bestDelay ? Number(bestDelay.n_training_rows).toLocaleString() : '—'} training rows after a chronological split.</p>`;
+
+  const r = a.reports;
+  let headline;
+  if (a.improvement) {
+    const d = a.improvement.to - a.improvement.from;
+    headline = d < 0
+      ? `Model improved from <strong>${a.improvement.from} to ${a.improvement.to} min MAE</strong> after <strong>${a.improvement.reports} commuter reports</strong>.`
+      : `Model retrained from <strong>${a.improvement.from} to ${a.improvement.to} min MAE</strong> after <strong>${a.improvement.reports} commuter reports</strong> — no regression on the held-out window.`;
+  } else {
+    headline = `Waiting for the first retraining run. <strong>${r.total}</strong> report${r.total === 1 ? '' : 's'} collected so far (${r.used_in_training} used in training).`;
+  }
+  $('loop').innerHTML = `
+    <p style="font-size:1.15rem">${headline}</p>
+    <p class="small muted mt-8">Reports are ingested as labelled observations, the model is retrained weekly (see <code>ml/retrain.py</code>), and a new version is registered only when it is evaluated on the same held-out window.</p>
+    <div class="row mt-16">
+      <span class="badge red">${r.total} reports</span>
+      <span class="badge">${r.used_in_training} in training</span>
+      ${a.retrained_at ? `<span class="badge">last retrain ${esc(a.retrained_at.replace('T', ' '))}</span>` : '<span class="badge">not retrained yet</span>'}
+    </div>`;
+}
+
+load().catch((e) => toast(e.message, true));
+</script>
+</body>
+</html>

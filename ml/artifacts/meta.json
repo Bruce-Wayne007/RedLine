@@ -1,0 +1,140 @@
+{
+  "features": [
+    "hour",
+    "minute_of_day",
+    "dow",
+    "is_weekend",
+    "is_holiday",
+    "month",
+    "day_of_month",
+    "rainfall_mm",
+    "is_rain",
+    "temperature_c",
+    "direction",
+    "stop_order",
+    "stop_order_ratio",
+    "route_n_stops",
+    "scheduled_offset_min",
+    "near_colleges",
+    "near_offices",
+    "event_impact",
+    "festival_impact",
+    "exam_impact",
+    "lag_prev_delay",
+    "lag_roll3_mean",
+    "lag_route_hour_7d",
+    "lag_route_day_7d",
+    "route_10H",
+    "route_113M",
+    "route_127K",
+    "route_16A",
+    "route_195W",
+    "route_216",
+    "route_219",
+    "route_279",
+    "route_290U",
+    "route_300",
+    "route_47L",
+    "route_49M",
+    "route_5K",
+    "route_8A"
+  ],
+  "crowd_classes": [
+    "Empty",
+    "Moderate",
+    "Packed"
+  ],
+  "route_codes": {
+    "10H": 0,
+    "113M": 1,
+    "127K": 2,
+    "16A": 3,
+    "195W": 4,
+    "216": 5,
+    "219": 6,
+    "279": 7,
+    "290U": 8,
+    "300": 9,
+    "47L": 10,
+    "49M": 11,
+    "5K": 12,
+    "8A": 13
+  },
+  "route_names": {
+    "10H": "Kondapur - Secunderabad",
+    "113M": "Mehdipatnam - Uppal",
+    "127K": "Koti - Kondapur",
+    "16A": "ECIL X Road - Secunderabad",
+    "195W": "Bachupally - Waverock",
+    "216": "Lingampally - Koti",
+    "219": "Patancheruvu - Secunderabad",
+    "279": "Ibrahimpatnam - JBS",
+    "290U": "JBS - Hayathnagar",
+    "300": "Uppal X Road - Mehdipatnam",
+    "47L": "Secunderabad - Manikonda",
+    "49M": "Secunderabad - Mehdipatnam",
+    "5K": "Mehdipatnam - Secunderabad",
+    "8A": "Secunderabad - Chandrayangutta"
+  },
+  "versions": {
+    "delay": "delay-lgbm-v2",
+    "crowd": "crowd-lgbm-v2"
+  },
+  "best_delay_model": "LightGBM",
+  "best_crowd_model": "LightGBM",
+  "trained_on": "2026-05-01..2026-10-15",
+  "trained_at": "2026-12-04T14:08:58",
+  "delay_metrics": {
+    "mae": 2.863151540079484,
+    "rmse": 5.3606460714025665,
+    "r2": 0.2461344769523981,
+    "n_test": 447468
+  },
+  "interval": {
+    "coverage": 0.7977151438762101,
+    "avg_width": 7.892814891626554
+  },
+  "crowd_metrics": {
+    "accuracy": 0.8927878641601187,
+    "f1_macro": 0.8947493450163142,
+    "per_class": {
+      "Empty": {
+        "precision": 0.8858940027195902,
+        "recall": 0.8728167868033239,
+        "f1": 0.8793067757454314
+      },
+      "Moderate": {
+        "precision": 0.8657168744337176,
+        "recall": 0.8824053924950905,
+        "f1": 0.8739814746669751
+      },
+      "Packed": {
+        "precision": 0.9374497436464904,
+        "recall": 0.9249223020430741,
+        "f1": 0.9311438892674742
+      }
+    },
+    "confusion_matrix": [
+      [
+        106193,
+        15473,
+        1
+      ],
+      [
+        13678,
+        166254,
+        8478
+      ],
+      [
+        0,
+        10315,
+        127076
+      ]
+    ],
+    "n_test": 447468
+  },
+  "n_train": 1342404,
+  "n_test": 447468,
+  "retrained_at": "2026-12-04T14:24:22",
+  "n_reports_used": 150
+}

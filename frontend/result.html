@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prediction — RedLine</title>
+<link rel="stylesheet" href="css/style.css" />
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="container nav-inner">
+    <a class="logo" href="index.html">
+      <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M4 13h16" stroke="#fff" stroke-width="2"/><circle cx="8" cy="17" r="1.6" fill="#fff"/><circle cx="16" cy="17" r="1.6" fill="#fff"/></svg></span>
+      Red<span>Line</span>
+    </a>
+    <button class="nav-toggle" aria-label="Menu">☰</button>
+    <div class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="explorer.html">Explore</a>
+      <a href="insights.html">Insights</a>
+      <a href="report.html">Report</a>
+      <a href="about.html">How it works</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container section">
+  <div class="row mb-16">
+    <a class="btn btn-ghost btn-sm" href="index.html">← New prediction</a>
+    <a class="btn btn-ghost btn-sm" id="report-link" href="report.html">Report the actual bus</a>
+  </div>
+
+  <div id="loading">
+    <div class="card mb-16"><div class="skeleton" style="height:22px;width:40%"></div><div class="skeleton mt-16" style="height:90px;width:60%"></div><div class="skeleton mt-16" style="height:16px"></div></div>
+    <div class="grid grid-2"><div class="card"><div class="skeleton" style="height:180px"></div></div><div class="card"><div class="skeleton" style="height:180px"></div></div></div>
+  </div>
+
+  <div id="error" class="hidden">
+    <div class="card state">
+      <h3>We couldn't build that prediction</h3>
+      <p id="error-msg" class="small"></p>
+      <a class="btn btn-primary mt-16" href="index.html">Try another route</a>
+    </div>
+  </div>
+
+  <div id="content" class="hidden">
+    <!-- headline -->
+    <section class="card mb-16">
+      <div class="spread mb-16">
+        <div>
+          <div class="eyebrow" id="route-line">—</div>
+          <h1 style="font-size:clamp(1.5rem,4vw,2.1rem)" id="stop-name">—</h1>
+          <p class="muted small" id="context-line">—</p>
+        </div>
+        <div class="center">
+          <div class="tiny muted">TARGET TIME</div>
+          <div style="font-size:1.6rem;font-weight:800" id="target-time">—</div>
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="align-items:center">
+        <div>
+          <div class="tiny muted">PREDICTED DELAY</div>
+          <div class="delay-hero">
+            <span class="delay-number" id="delay-number">—</span>
+            <span class="delay-unit">min</span>
+          </div>
+          <p class="mt-8" id="interval-line">—</p>
+          <div id="status-pill" class="mt-8"></div>
+        </div>
+        <div>
+          <div class="tiny muted">HOW CONFIDENT</div>
+          <div style="font-size:1.6rem;font-weight:800" id="confidence">—</div>
+          <div class="conf-meter"><span id="conf-bar" style="width:0%"></span></div>
+          <p class="tiny mt-8" id="conf-note">—</p>
+          <p class="small muted mt-16" id="weather-line">—</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid grid-2 mb-16">
+      <!-- crowd -->
+      <section class="card">
+        <div class="card-title"><span class="dot"></span><h3>Crowd level</h3></div>
+        <div class="crowd-bar" id="crowd-bar">
+          <div class="crowd-seg empty"></div><div class="crowd-seg moderate"></div><div class="crowd-seg packed"></div>
+        </div>
+        <div class="crowd-labels" id="crowd-labels">
+          <span data-k="Empty">Empty</span><span data-k="Moderate">Moderate</span><span data-k="Packed">Packed</span>
+        </div>
+        <p class="mt-16"><strong id="crowd-label">—</strong> <span class="small muted" id="crowd-sub"></span></p>
+        <div id="crowd-proba" class="mt-16"></div>
+        <div id="crowd-reasons" class="mt-16"></div>
+      </section>
+
+      <!-- why -->
+      <section class="card">
+        <div class="card-title"><span class="dot"></span><h3>Why?</h3></div>
+        <p class="small muted mb-16">Top reasons from SHAP — what pushed this prediction up or down.</p>
+        <div id="reasons"></div>
+      </section>
+    </div>
+
+    <!-- alternatives -->
+    <section class="card mb-16">
+      <div class="card-title"><span class="dot"></span><h3>Better alternative</h3></div>
+      <p id="suggestion" style="font-size:1.15rem;font-weight:650;color:var(--red-soft)">—</p>
+      <div class="alt-grid mt-16" id="alternatives"></div>
+      <p class="tiny mt-16">Score = predicted delay (min) + crowd penalty (Moderate +5, Packed +15). Lower is better.</p>
+    </section>
+
+    <!-- history -->
+    <section class="card">
+      <div class="card-title"><span class="dot"></span><h3>Recent history at this stop</h3></div>
+      <div id="history-chart" style="height:320px"></div>
+      <div class="row mt-16 small muted" id="history-summary"></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="container footer-inner">
+    <span>RedLine Hyderabad</span>
+    <span>Delay &amp; crowd observations are simulated — <a href="about.html" style="text-decoration:underline">why?</a></span>
+  </div>
+</footer>
+
+<script src="js/app.js"></script>
+<script>
+initNav('');
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const routeId = params.get('route');
+const stopId = params.get('stop');
+const time = params.get('time') || '';
+
+$('report-link').href = `report.html?route=${encodeURIComponent(routeId || '')}&stop=${encodeURIComponent(stopId || '')}`;
+
+function showError(msg) {
+  $('loading').classList.add('hidden');
+  $('error').classList.remove('hidden');
+  $('error-msg').textContent = msg;
+}
+
+function reasonHTML(r, i) {
+  const sign = r.direction === 'up' ? '▲' : '▼';
+  return `<div class="reason">
+      <span class="rank">${i + 1}</span>
+      <div><div class="why">${esc(r.reason)}</div>
+      <div class="impact">${sign} ${esc(r.impact)}</div></div>
+    </div>`;
+}
+
+async function load() {
+  if (!routeId || !stopId) return showError('Missing route or stop. Start from the home page.');
+  let p;
+  try {
+    p = await apiGet('/predict', { route_id: routeId, stop_id: stopId, time });
+  } catch (e) { return showError(e.message); }
+
+  $('loading').classList.add('hidden');
+  $('content').classList.remove('hidden');
+
+  $('route-line').textContent = `Route ${routeId} · ${p.route_name}`;
+  $('stop-name').textContent = p.stop_name;
+  $('target-time').textContent = p.target_time.slice(11);
+  $('context-line').textContent = p.target_time.slice(0, 10);
+
+  // delay
+  const cls = delayClass(p.predicted_delay);
+  const num = $('delay-number');
+  num.className = `delay-number ${cls}`;
+  num.textContent = fmtDelay(p.predicted_delay);
+  $('interval-line').innerHTML = `Likely range <strong>${p.predicted_low > 0 ? '+' : ''}${Math.round(p.predicted_low)} to ${p.predicted_high > 0 ? '+' : ''}${Math.round(p.predicted_high)} min</strong> (80% of trips)`;
+  $('status-pill').innerHTML = statusPill(p.predicted_delay);
+
+  // confidence
+  const conf = Math.round(p.confidence * 100);
+  $('confidence').textContent = `${conf}%`;
+  $('conf-bar').style.width = `${conf}%`;
+  $('conf-note').textContent = conf > 75 ? 'Narrow prediction range — we are fairly sure.'
+    : conf > 55 ? 'Typical uncertainty for this hour.' : 'Wide range — traffic is unpredictable right now.';
+  const w = p.weather || {};
+  $('weather-line').textContent = `Weather at ${p.target_time.slice(11)}: ${Math.round(w.temperature_c ?? 0)}°C, ${w.rainfall_mm > 0.2 ? `${w.rainfall_mm} mm rain` : 'dry'}.`;
+
+  // crowd
+  const key = p.predicted_crowd;
+  document.querySelectorAll('.crowd-seg').forEach((s) => s.classList.toggle('on', s.classList.contains(crowdClass(key))));
+  document.querySelectorAll('#crowd-labels span').forEach((s) => s.classList.toggle('on', s.dataset.k === key));
+  $('crowd-label').textContent = key;
+  $('crowd-label').className = key === 'Packed' ? 'red' : (key === 'Moderate' ? 'minor' : '');
+  $('crowd-sub').textContent = `(${Math.round(p.crowd_confidence * 100)}% model confidence)`;
+  const proba = p.crowd_proba || {};
+  $('crowd-proba').innerHTML = ['Empty', 'Moderate', 'Packed'].map((c) => {
+    const v = Math.round((proba[c] || 0) * 100);
+    return `<div class="row small" style="justify-content:space-between"><span class="muted">${c}</span><span>${v}%</span></div>
+      <div class="conf-meter mb-8"><span style="width:${v}%"></span></div>`;
+  }).join('');
+  $('crowd-reasons').innerHTML = (p.crowd_reasons || []).slice(0, 2).map((r, i) =>
+    `<div class="small muted">• <strong style="color:#fff">${esc(r.reason)}</strong> — ${esc(r.impact)}</div>`).join('');
+
+  // why
+  $('reasons').innerHTML = (p.reasons || []).map(reasonHTML).join('') || '<p class="muted small">No dominant factors — this looks like a typical trip.</p>';
+
+  // alternatives
+  $('suggestion').textContent = p.suggestion || '';
+  const alts = p.alternatives || [];
+  const best = alts.reduce((a, b) => (b.score < a.score ? b : a), { score: Infinity });
+  $('alternatives').innerHTML = alts.map((a) => `
+    <div class="alt ${a === best ? 'best' : ''}">
+      <div class="time">${a.delta_min > 0 ? '+' : ''}${a.delta_min} min</div>
+      <div class="meta">${a.time} · ${fmtDelay(a.delay)} min</div>
+      <div class="meta">${esc(a.crowd)}</div>
+    </div>`).join('');
+
+  // history chart
+  try {
+    const h = await apiGet('/history', { route_id: routeId, stop_id: stopId, days: 14 });
+    if (h.series.length) {
+      const x = h.by_hour.map((r) => `${String(r.hour).padStart(2, '0')}:00`);
+      const y = h.by_hour.map((r) => r.avg_delay);
+      Plotly.newPlot('history-chart', [{
+        x, y, type: 'bar', marker: { color: y.map((v) => v > 7 ? '#E10600' : v > 2 ? '#FF6B6B' : '#FFFFFF') },
+        hovertemplate: '%{x}<br>avg delay %{y:.1f} min<extra></extra>',
+      }], {
+        paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+        font: { color: '#9A9A9A', family: 'Inter' }, margin: { t: 10, l: 40, r: 10, b: 30 },
+        xaxis: { gridcolor: '#222', title: 'hour of day' },
+        yaxis: { gridcolor: '#222', title: 'avg delay (min)' },
+        bargap: 0.35,
+      }, { displayModeBar: false, responsive: true });
+      const s = h.summary;
+      $('history-summary').innerHTML = `<span>${s.n} trips</span><span>avg ${s.avg_delay} min</span><span>p90 ${Math.round(s.p90_delay)} min</span><span>${s.packed_pct}% packed</span>`;
+    } else {
+      $('history-chart').innerHTML = '<div class="state small">No history for this stop yet.</div>';
+    }
+  } catch (e) { $('history-chart').innerHTML = '<div class="state small">History unavailable.</div>'; }
+}
+
+load();
+</script>
+</body>
+</html>

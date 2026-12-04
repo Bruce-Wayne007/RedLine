@@ -1,0 +1,11 @@
+services:
+  redline:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - TZ=Asia/Kolkata
+    restart: unless-stopped
+    # models are small (<10 MB); mount them if you retrain on the host
+    volumes:
+      - ./ml/artifacts:/app/ml/artifacts

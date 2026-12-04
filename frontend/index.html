@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RedLine — Hyderabad bus delay &amp; crowd predictor</title>
+<meta name="description" content="Know when to leave and which TGSRTC bus to take. Delay and crowd predictions for 14 Hyderabad bus routes." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23E10600'/><rect x='24' y='30' width='52' height='34' rx='8' fill='white'/><rect x='30' y='64' width='8' height='8' rx='2' fill='white'/><rect x='62' y='64' width='8' height='8' rx='2' fill='white'/></svg>" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<nav class="nav">
+  <div class="container nav-inner">
+    <a class="logo" href="index.html">
+      <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M4 13h16" stroke="#fff" stroke-width="2"/><circle cx="8" cy="17" r="1.6" fill="#fff"/><circle cx="16" cy="17" r="1.6" fill="#fff"/></svg></span>
+      Red<span>Line</span>
+    </a>
+    <button class="nav-toggle" aria-label="Menu">☰</button>
+    <div class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="explorer.html">Explore</a>
+      <a href="insights.html">Insights</a>
+      <a href="report.html">Report</a>
+      <a href="about.html">How it works</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero container">
+  <div class="eyebrow">Hyderabad · 14 TGSRTC routes · real stops &amp; timetables</div>
+  <h1>Know before you go.<br /><em>Be at the stop when the bus is.</em></h1>
+  <p class="lead">Predict how late your bus will be and how crowded it will be — so you can leave at the right minute and skip the crush.</p>
+  <div class="hero-badges">
+    <span class="badge red">Live weather-aware</span>
+    <span class="badge">Real TGSRTC GTFS stops</span>
+    <span class="badge">Retrains weekly from commuter reports</span>
+  </div>
+</header>
+
+<main class="container">
+  <section class="card search-card">
+    <form id="search-form">
+      <div class="search-grid">
+        <div class="field">
+          <label for="route">Route</label>
+          <select id="route" required>
+            <option value="">Loading routes…</option>
+          </select>
+        </div>
+        <div class="field typeahead">
+          <label for="stop">Your stop</label>
+          <input id="stop" type="text" placeholder="Start typing a stop name" autocomplete="off" required />
+          <div class="suggestions" id="stop-suggestions"></div>
+        </div>
+        <div class="field">
+          <label for="time">Time</label>
+          <input id="time" type="time" />
+          <span class="hint">Leave blank for right now</span>
+        </div>
+        <button class="btn btn-primary" type="submit" id="predict-btn">
+          Predict
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </form>
+    <div class="row mt-16 tiny">
+      <span>Tip: press <kbd>Enter</kbd> to see the prediction page.</span>
+      <span class="muted" id="weather-line"></span>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">Right now</div>
+        <h2>Today at a glance</h2>
+      </div>
+      <span class="small muted" id="snapshot-time">—</span>
+    </div>
+    <div class="grid grid-3">
+      <div class="card stat-card">
+        <div class="stat-head"><h3>Delayed routes now</h3><span class="badge red">live model</span></div>
+        <div class="stat-list" id="delayed-list"><div class="skeleton" style="height:56px"></div><div class="skeleton mt-8" style="height:56px"></div></div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-head"><h3>Crowded now</h3><span class="badge">occupancy</span></div>
+        <div class="stat-list" id="crowded-list"><div class="skeleton" style="height:56px"></div><div class="skeleton mt-8" style="height:56px"></div></div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-head"><h3>Best time to leave</h3><span class="badge">next 3 h</span></div>
+        <div id="best-time"><div class="skeleton" style="height:120px"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="grid grid-3">
+      <a class="card hover" href="explorer.html">
+        <div class="card-title"><span class="dot"></span><h3>Route explorer</h3></div>
+        <p class="small muted">See every stop on the map, tap one and jump straight to its prediction.</p>
+      </a>
+      <a class="card hover" href="insights.html">
+        <div class="card-title"><span class="dot"></span><h3>Insights dashboard</h3></div>
+        <p class="small muted">When buses run late, how rain changes everything, and which routes are worst.</p>
+      </a>
+      <a class="card hover" href="report.html">
+        <div class="card-title"><span class="dot"></span><h3>Report your bus</h3></div>
+        <p class="small muted">Ten seconds of your time retrains the model every week.</p>
+      </a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container footer-inner">
+    <span>RedLine Hyderabad · built with TGSRTC open GTFS + Open-Meteo weather</span>
+    <span>Delay &amp; crowd observations are simulated — <a href="about.html" style="text-decoration:underline">why?</a></span>
+  </div>
+</footer>
+
+<script src="js/app.js"></script>
+<script>
+initNav('index.html');
+const $ = (id) => document.getElementById(id);
+let routes = [];
+
+async function loadRoutes() {
+  routes = await apiGet('/routes');
+  const sel = $('route');
+  sel.innerHTML = '<option value="">Choose a route</option>' + routes.map((r) =>
+    `<option value="${esc(r.route_id)}">${esc(r.route_number)} — ${esc(r.name)}</option>`).join('');
+  sel.value = routes.some((r) => r.route_id === '300') ? '300' : routes[0]?.route_id;
+  await pickDefaultStop();
+}
+
+async function pickDefaultStop() {
+  const rid = $('route').value;
+  if (!rid) return;
+  const detail = await apiGet(`/routes/${encodeURIComponent(rid)}`);
+  const stops = detail.stops.filter((s) => s.direction === 0);
+  const mid = stops[Math.min(Math.floor(stops.length / 2), stops.length - 1)];
+  if (mid) { $('stop').value = mid.name; $('stop').dataset.stopId = mid.stop_id; }
+}
+
+$('route').addEventListener('change', async () => { $('stop').value = ''; $('stop').dataset.stopId = ''; await pickDefaultStop(); });
+bindStopSearch($('stop'), $('stop-suggestions'), () => $('route').value, null);
+
+$('search-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const rid = $('route').value, stopId = $('stop').dataset.stopId, time = $('time').value;
+  if (!rid) return toast('Pick a route first', true);
+  if (!stopId) return toast('Pick a stop from the suggestions', true);
+  location.href = `result.html?route=${encodeURIComponent(rid)}&stop=${encodeURIComponent(stopId)}${time ? '&time=' + encodeURIComponent(time) : ''}`;
+});
+
+function renderStatRow(name, value, sub) {
+  return `<div class="stat-row"><span class="name">${esc(name)}</span><span class="val">${value}${sub ? `<span class="tiny" style="display:block;text-align:right">${esc(sub)}</span>` : ''}</span></div>`;
+}
+
+async function loadSnapshot() {
+  try {
+    const s = await apiGet('/status');
+    $('snapshot-time').textContent = `as of ${s.generated_at}`;
+    $('delayed-list').innerHTML = s.delayed.map((r) =>
+      renderStatRow(`${r.route_id} · ${r.name.split(' - ')[0]}`, `<span class="${delayClass(r.delay)}">${fmtDelay(r.delay)} min</span>`, `${r.low}–${r.high} min range`)).join('');
+    $('crowded-list').innerHTML = s.crowded.map((r) =>
+      renderStatRow(`${r.route_id} · ${r.name.split(' - ')[0]}`, `<span class="badge ${r.crowd === 'Packed' ? 'red' : ''}">${r.crowd}</span>`, `+${Math.round(r.delay)} min delay`)).join('');
+    if (s.weather) $('weather-line').textContent = `Now in Hyderabad: ${Math.round(s.weather.temperature_c)}°C, ${s.weather.rainfall_mm > 0.2 ? 'raining' : 'dry'}`;
+
+    if (s.calmest) {
+      const bt = await apiGet('/best-time', { route_id: s.calmest.route_id, stop_id: s.calmest.stop_id, step_min: 15 });
+      $('best-time').innerHTML = `
+        <div class="delay-hero"><span class="delay-number minor" style="font-size:3rem">${bt.best_time}</span></div>
+        <p class="small muted mt-8">Route ${esc(s.calmest.route_id)} from ${esc(s.calmest.name.split(' - ')[0])} — ${esc(bt.predicted_crowd.toLowerCase())}, +${Math.round(bt.predicted_delay)} min expected.</p>
+        <a class="btn btn-ghost btn-sm mt-16" href="result.html?route=${encodeURIComponent(s.calmest.route_id)}&stop=${encodeURIComponent(s.calmest.stop_id)}&time=${encodeURIComponent(bt.best_time)}">See details</a>`;
+    }
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+(async function init() {
+  try { await loadRoutes(); } catch (e) { toast(e.message, true); }
+  $('time').value = nowHHMM(10);
+  loadSnapshot();
+})();
+</script>
+</body>
+</html>

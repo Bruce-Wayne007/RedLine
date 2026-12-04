@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+data/raw/gtfs/
+data/raw/*.zip
+data/redline.db
+data/redline.db-*
+# NOTE: trip_logs.csv.gz and ml/artifacts/*.joblib ARE committed on purpose -
+# the Render image rebuilds the warehouse from them and loads the models.
+ml/artifacts/archive/
+.env
+*.log

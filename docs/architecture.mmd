@@ -1,0 +1,63 @@
+flowchart LR
+    subgraph Sources["Data sources"]
+        A1["TGSRTC GTFS<br/>1,031 routes / 5,028 stops"]
+        A2["Open-Meteo<br/>hourly weather"]
+        A3["Telangana holiday<br/>calendar"]
+    end
+
+    subgraph Pipeline["scripts/"]
+        B1["build_static.py<br/>14 routes · 550 stops · 5,923 departures"]
+        B2["fetch_weather.py<br/>5,208 hourly rows"]
+        B3["build_events.py<br/>33 events"]
+        B4["generate_trip_logs.py<br/>simulated delay + crowd<br/>1.98M observations"]
+    end
+
+    subgraph Store["database/"]
+        C1[("SQLite warehouse<br/>10 tables · 4 views · 9 indexes")]
+    end
+
+    subgraph ML["ml/"]
+        D1["features.py<br/>25 features · causal lags"]
+        D2["train.py<br/>LinReg → RF → XGB → LightGBM"]
+        D3["LightGBM delay + q10/q90"]
+        D4["LightGBM crowd 3-class"]
+        D5["SHAP reasons"]
+        D6["retrain.py<br/>weekly feedback loop"]
+    end
+
+    subgraph Serve["backend/"]
+        E1["FastAPI<br/>/predict /best-time /report /history /insights"]
+        E2["Open-Meteo live weather<br/>15-min cache"]
+    end
+
+    subgraph UI["frontend/"]
+        F1["Home · Result · Explorer<br/>Insights · Report · About"]
+        F2["Leaflet dark map"]
+        F3["Plotly charts"]
+    end
+
+    A1 --> B1
+    A2 --> B2
+    A3 --> B3
+    B1 --> B4
+    B2 --> B4
+    B3 --> B4
+    B1 --> C1
+    B2 --> C1
+    B3 --> C1
+    B4 --> C1
+    C1 --> D1 --> D2
+    D2 --> D3
+    D2 --> D4
+    D2 --> D5
+    C1 --> D6
+    D6 --> D3
+    D3 --> E1
+    D4 --> E1
+    D5 --> E1
+    E2 --> E1
+    E1 --> F1
+    F1 --> F2
+    F1 --> F3
+    F1 -. "commuter reports" .-> C1
+    C1 -. "new labels" .-> D6
